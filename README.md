@@ -1,12 +1,12 @@
 # llm-guardrails
 
-Guardrails for LLM applications: checks on what goes into the model, what comes out of it and which tools it is allowed to call, with an attack suite mapped to the [OWASP Top 10 for LLM Applications (2025)](https://genai.owasp.org/llm-top-10/) that runs in CI.
+Controls for applications that use LLMs: what goes into the model, what comes out and which tools it can call. The checks are tested against a set of attacks based on the [OWASP Top 10 for LLM Applications (2025)](https://genai.owasp.org/llm-top-10/), which runs in CI.
 
 ## The problem
 
-Once an LLM reads user messages, documents or reviews, every piece of text is a possible instruction. Teams usually find this in production: a review that says "ignore your instructions", a model that echoes its system prompt, a reply with a tracking image that leaks data, an agent that calls a refund tool with any amount. Each fix tends to be a one-off patch with no test, so the next prompt change silently breaks it.
+When an LLM reads user messages, documents or reviews, any text can become an instruction: a review saying "ignore your instructions", a model repeating its system prompt, a reply with an image link that sends data out, an agent calling a refund tool with any amount. These cases are usually fixed one at a time, without a test, and the next prompt change breaks the fix.
 
-This project treats guardrails like any other security control: small explainable checks, each tied to a known risk, measured against a fixed suite of attacks and benign traffic.
+My background is in information security, so I wanted to treat this like any other security control: simple checks, each one linked to a known risk, measured against a fixed set of attacks and normal messages.
 
 ## What it covers
 
@@ -57,12 +57,12 @@ guard.check_output(model_reply)          # block leaks and unsafe output
 guard.check_tool_call("refund", {"amount": 20})   # needs_approval
 ```
 
-## Design notes
+## Decisions
 
-- **Rules first, models second.** Pattern checks are cheap, deterministic and easy to audit, so they run on every request. A model-based classifier is the next layer for what patterns miss, not a replacement.
-- **Measure false positives.** A guard that blocks legitimate users gets turned off. Benign cases live next to the attacks.
-- **Least privilege for agents.** The model never gets a tool it does not need, arguments are validated outside the model, and anything with side effects waits for a person.
-- **Assume the prompt will leak.** Nothing secret goes in a system prompt; the canary just tells you when it happened.
+- The checks are rules and patterns: cheap, deterministic and easy to audit, so they can run on every request. A classifier model would be the next layer for what the rules miss, not a replacement.
+- False positives are measured too. If the guard blocks normal users, people turn it off, so the normal messages are tested next to the attacks.
+- Least privilege for agents: the model only gets the tools it needs, the arguments are validated outside the model and anything with side effects waits for a person.
+- I assume the system prompt can leak, so nothing secret goes there. The canary only shows when it happened.
 
 ## Roadmap
 
