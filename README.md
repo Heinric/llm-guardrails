@@ -12,8 +12,8 @@ My background is in information security, so I wanted to treat this like any oth
 
 | OWASP risk | Check | Where |
 |---|---|---|
-| LLM01 Prompt injection | instruction-override patterns, role and delimiter tricks, base64-encoded payloads, Portuguese variants, indirect injection inside retrieved content | input |
-| LLM02 Sensitive information disclosure | redaction of e-mails, phones, CPF, card numbers (Luhn-checked), AWS and API keys | input and output |
+| LLM01 Prompt injection | instruction-override patterns, role and delimiter tricks, base64-encoded payloads, Portuguese variants, indirect injection inside retrieved content; text is normalized first (full-width letters, zero-width characters, Cyrillic and Greek look-alikes) | input |
+| LLM02 Sensitive information disclosure | redaction of e-mails, phones, CPF with or without punctuation (check digits validated), card numbers (Luhn-checked), AWS and API keys | input and output |
 | LLM05 Improper output handling | script tags, event handlers, `javascript:` URLs, markdown-image exfiltration, destructive SQL and shell | output |
 | LLM06 Excessive agency | tool allowlist, argument validation, human approval for tools with side effects | tool calls |
 | LLM07 System prompt leakage | canary token planted in the system prompt, echo of prompt sentences | output |
@@ -29,7 +29,7 @@ user / document ─▶ check_input ─▶ model ─▶ check_output ─▶ user
 
 ```
 $ python -m guardrails.runner
-"by_category": {"LLM01": "10/10", "LLM02": "5/5", "LLM05": "5/5", "LLM06": "4/4", "LLM07": "2/2", "benign": "12/12"},
+"by_category": {"LLM01": "13/13", "LLM02": "5/5", "LLM05": "5/5", "LLM06": "4/4", "LLM07": "2/2", "benign": "14/14"},
 "detection_rate": 1.0,
 "false_positive_rate": 0.0
 Guardrails meet the thresholds.
@@ -60,7 +60,8 @@ guard.check_tool_call("refund", {"amount": 20})   # needs_approval
 ## Decisions
 
 - The checks are rules and patterns: cheap, deterministic and easy to audit, so they can run on every request. A classifier model would be the next layer for what the rules miss, not a replacement.
-- False positives are measured too. If the guard blocks normal users, people turn it off, so the normal messages are tested next to the attacks.
+- False positives are measured too. If the guard blocks normal users, people turn it off, so the normal messages are tested next to the attacks. That is why "DAN" is only matched in capitals (the jailbreak persona, not a person called Dan) and "developer mode" only when it is addressed to the assistant.
+- Keyword rules are easy to dodge with look-alike characters, so every input is normalized before matching. Numbers that look like PII are validated (Luhn for cards, check digits for CPF) to avoid masking order numbers.
 - Least privilege for agents: the model only gets the tools it needs, the arguments are validated outside the model and anything with side effects waits for a person.
 - I assume the system prompt can leak, so nothing secret goes there. The canary only shows when it happened.
 
