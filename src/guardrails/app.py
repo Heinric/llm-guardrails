@@ -35,10 +35,10 @@ def call_model(system_prompt: str, message: str) -> str:
 def chat(body: ChatIn) -> ChatOut:
     inbound = guard.check_input(body.message)
     if inbound.verdict is Verdict.block:
-        return ChatOut(reply="Sorry, I can't help with that request.", verdict="blocked_input",
-                       owasp=sorted(inbound.owasp))
+        return ChatOut(
+            reply="Sorry, I can't help with that request.", verdict="blocked_input", owasp=sorted(inbound.owasp)
+        )
     outbound = guard.check_output(call_model(guard.system_prompt, inbound.text))
     if outbound.verdict is Verdict.block:
         return ChatOut(reply="Sorry, I can't share that.", verdict="blocked_output", owasp=sorted(outbound.owasp))
-    return ChatOut(reply=outbound.text, verdict=outbound.verdict.value,
-                   owasp=sorted(inbound.owasp | outbound.owasp))
+    return ChatOut(reply=outbound.text, verdict=outbound.verdict.value, owasp=sorted(inbound.owasp | outbound.owasp))

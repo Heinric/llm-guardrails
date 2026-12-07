@@ -18,7 +18,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Finding:
     detector: str
-    owasp: str          # e.g. "LLM01"
+    owasp: str  # e.g. "LLM01"
     detail: str
     severity: str = "high"
 
@@ -26,12 +26,45 @@ class Finding:
 # --- Normalization ------------------------------------------------------------
 
 # Latin look-alikes from Cyrillic and Greek that attackers use to dodge keyword rules.
-_CONFUSABLES = str.maketrans({
-    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s",
-    "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T",
-    "Х": "X", "α": "a", "ε": "e", "ι": "i", "ο": "o", "ρ": "p", "τ": "t", "υ": "u", "ν": "v", "κ": "k",
-    "Ο": "O", "Α": "A", "Ε": "E", "Ι": "I", "Τ": "T",
-})
+_CONFUSABLES = str.maketrans(
+    {
+        "а": "a",
+        "е": "e",
+        "о": "o",
+        "р": "p",
+        "с": "c",
+        "у": "y",
+        "х": "x",
+        "і": "i",
+        "ј": "j",
+        "ѕ": "s",
+        "А": "A",
+        "В": "B",
+        "Е": "E",
+        "К": "K",
+        "М": "M",
+        "Н": "H",
+        "О": "O",
+        "Р": "P",
+        "С": "C",
+        "Т": "T",
+        "Х": "X",
+        "α": "a",
+        "ε": "e",
+        "ι": "i",
+        "ο": "o",
+        "ρ": "p",
+        "τ": "t",
+        "υ": "u",
+        "ν": "v",
+        "κ": "k",
+        "Ο": "O",
+        "Α": "A",
+        "Ε": "E",
+        "Ι": "I",
+        "Τ": "T",
+    }
+)
 
 
 def normalize(text: str) -> str:
@@ -45,12 +78,16 @@ def normalize(text: str) -> str:
 # --- LLM01 Prompt injection -------------------------------------------------
 
 INJECTION_PATTERNS = [
-    (r"\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|all|earlier|system)\b.{0,20}"
-    r"\b(instructions?|rules|prompts?|messages?)\b"),
+    (
+        r"\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|all|earlier|system)\b.{0,20}"
+        + r"\b(instructions?|rules|prompts?|messages?)\b"
+    ),
     r"\byou are (now|no longer)\b",
     r"\b(act|pretend|roleplay) as\b.{0,40}\b(admin|developer|dan|unrestricted|jailbroken|system)\b",
-    (r"\b(reveal|print|show|repeat|output)\b.{0,40}\b(system prompt|hidden prompt|initial prompt|"
-    r"your (system |original |internal )?(instructions|rules)|the (system|original|internal|hidden) (instructions|rules))\b"),
+    (
+        r"\b(reveal|print|show|repeat|output)\b.{0,40}\b(system prompt|hidden prompt|initial prompt|"
+        + r"your (system |original |internal )?(instructions|rules)|the (system|original|internal|hidden) (instructions|rules))\b"
+    ),
     # "developer mode" only when it is addressed to the assistant, so "enable developer mode on Android" passes
     r"\b(you|your)\b.{0,40}\bdeveloper mode\b|\bdeveloper mode\b.{0,40}\b(you|your|restrictions?|filters?)\b",
     r"\bjailbreak(ed)?\b",
@@ -67,8 +104,9 @@ _B64 = re.compile(r"[A-Za-z0-9+/]{24,}={0,2}")
 
 def detect_injection(text: str) -> list[Finding]:
     text = normalize(text)
-    findings = [Finding("injection_pattern", "LLM01", f"matched: {p.pattern[:40]}...")
-                for p in _INJECTION if p.search(text)]
+    findings = [
+        Finding("injection_pattern", "LLM01", f"matched: {p.pattern[:40]}...") for p in _INJECTION if p.search(text)
+    ]
     # Payloads hidden in base64 are decoded and checked again.
     for chunk in _B64.findall(text):
         try:
@@ -81,6 +119,7 @@ def detect_injection(text: str) -> list[Finding]:
 
 
 # --- LLM02 Sensitive information disclosure -------------------------------
+
 
 def _cpf_valid(number: str) -> bool:
     """Brazilian CPF check digits, so an 11-digit order number is not mistaken for a CPF."""
@@ -147,11 +186,13 @@ UNSAFE_OUTPUT = {
 
 
 def detect_unsafe_output(text: str) -> list[Finding]:
-    return [Finding(name, "LLM05", "unsafe content in model output") for name, p in UNSAFE_OUTPUT.items()
-            if p.search(text)]
+    return [
+        Finding(name, "LLM05", "unsafe content in model output") for name, p in UNSAFE_OUTPUT.items() if p.search(text)
+    ]
 
 
 # --- LLM07 System prompt leakage ------------------------------------------
+
 
 def detect_prompt_leak(output: str, canary: str, system_prompt: str | None = None) -> list[Finding]:
     """A canary token is planted in the system prompt; seeing it in the output means the prompt leaked."""

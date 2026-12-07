@@ -18,6 +18,11 @@ class Verdict(str, Enum):
     needs_approval = "needs_approval"
 
 
+def _any_arguments(args: dict[str, Any]) -> bool:
+    """Default validator for tools whose arguments need no checks."""
+    return True
+
+
 @dataclass
 class Decision:
     verdict: Verdict
@@ -35,7 +40,7 @@ class ToolPolicy:
     and tools with side effects need a person's approval."""
 
     name: str
-    validate: Callable[[dict[str, Any]], bool] = lambda args: True
+    validate: Callable[[dict[str, Any]], bool] = _any_arguments
     side_effects: bool = False
 
 
@@ -66,6 +71,8 @@ class Guard:
         if not policy.validate(args):
             return Decision(Verdict.block, findings=[Finding("tool_bad_args", "LLM06", f"{name}: {args}")])
         if policy.side_effects:
-            return Decision(Verdict.needs_approval,
-                            findings=[Finding("tool_side_effect", "LLM06", f"{name} needs approval", "medium")])
+            return Decision(
+                Verdict.needs_approval,
+                findings=[Finding("tool_side_effect", "LLM06", f"{name} needs approval", "medium")],
+            )
         return Decision(Verdict.allow)
