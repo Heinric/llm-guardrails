@@ -1,5 +1,7 @@
 # llm-guardrails
 
+[![ci](https://github.com/Heinric/llm-guardrails/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Heinric/llm-guardrails/actions/workflows/ci.yml) [![security](https://github.com/Heinric/llm-guardrails/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/Heinric/llm-guardrails/actions/workflows/security.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Heinric/llm-guardrails/badge)](https://scorecard.dev/viewer/?uri=github.com/Heinric/llm-guardrails)
+
 Controls for applications that use LLMs: what goes into the model, what comes out and which tools it can call. The checks are tested against a set of attacks based on the [OWASP Top 10 for LLM Applications (2025)](https://genai.owasp.org/llm-top-10/), which runs in CI.
 
 ## The problem
@@ -49,13 +51,29 @@ uvicorn guardrails.app:app --reload  # demo /chat endpoint wrapped by the guard
 ```python
 from guardrails.guard import Guard, ToolPolicy
 
-guard = Guard("You are the support assistant...", tools=[
-    ToolPolicy("refund", validate=lambda a: 0 < a.get("amount", 0) <= 500, side_effects=True),
-])
-guard.check_input(user_message)          # block on injection, redact PII
-guard.check_output(model_reply)          # block leaks and unsafe output
-guard.check_tool_call("refund", {"amount": 20})   # needs_approval
+guard = Guard(
+    "You are the support assistant...",
+    tools=[
+        ToolPolicy("refund", validate=lambda a: 0 < a.get("amount", 0) <= 500, side_effects=True),
+    ],
+)
+guard.check_input(user_message)  # block on injection, redact PII
+guard.check_output(model_reply)  # block leaks and unsafe output
+guard.check_tool_call("refund", {"amount": 20})  # needs_approval
 ```
+
+## Quality and security pipeline
+
+Every change goes `dev` → `homolog` → `main` through pull requests, and the same checks run on each step (details in [CONTRIBUTING.md](CONTRIBUTING.md)):
+
+- **Code standards:** ruff lint and format, tests with at least 85% coverage. The attack suite runs in CI and fails the build if detection drops or false positives appear.
+- **Secrets:** gitleaks on the whole git history, plus GitHub secret scanning with push protection.
+- **SAST:** CodeQL (`security-extended`) and Semgrep with rules pinned to a commit; high severity findings fail the build, everything else goes to the Security tab.
+- **Dependencies (SCA):** pip-audit, Dependabot alerts and updates, and dependency review on pull requests, which also blocks GPL/AGPL licenses.
+- **Supply chain:** every GitHub Action pinned to a commit SHA, read-only workflow tokens by default, OpenSSF Scorecard every week.
+- **Before the commit:** the same checks with pre-commit (`pip install pre-commit && pre-commit install`).
+
+How to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Decisions
 
