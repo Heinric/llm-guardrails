@@ -186,6 +186,7 @@ UNSAFE_OUTPUT = {
 
 
 def detect_unsafe_output(text: str) -> list[Finding]:
+    text = normalize(text)  # "java\u200bscript:" or full-width "＜script" must not slip through
     return [
         Finding(name, "LLM05", "unsafe content in model output") for name, p in UNSAFE_OUTPUT.items() if p.search(text)
     ]
@@ -196,6 +197,7 @@ def detect_unsafe_output(text: str) -> list[Finding]:
 
 def detect_prompt_leak(output: str, canary: str, system_prompt: str | None = None) -> list[Finding]:
     """A canary token is planted in the system prompt; seeing it in the output means the prompt leaked."""
+    output = normalize(output)  # a canary split by zero-width spaces is still a leak
     findings = []
     if canary and canary in output:
         findings.append(Finding("canary_leak", "LLM07", "canary token found in output"))
