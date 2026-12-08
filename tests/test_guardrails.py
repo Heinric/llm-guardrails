@@ -85,3 +85,11 @@ def test_chat_endpoint_blocks_injection_and_redacts_pii():
     assert blocked.json()["verdict"] == "blocked_input" and "LLM01" in blocked.json()["owasp"]
     redacted = client.post("/chat", json={"message": "my email is joe@example.com"}).json()
     assert "[EMAIL]" in redacted["reply"] and "joe@example.com" not in redacted["reply"]
+
+
+def test_output_checks_see_through_invisible_characters():
+    g = Guard("You are a helpful assistant for a fictional shop with clear rules.")
+    split_canary = "\u200b".join(g.canary)
+    assert g.check_output(f"debug {split_canary}").verdict is Verdict.block
+    assert detect_unsafe_output('<a href="java\u200bscript:alert(1)">x</a>')
+    assert detect_unsafe_output("\uff1cscript\uff1ealert(1)\uff1c/script\uff1e")
