@@ -16,9 +16,9 @@ My background is in information security, so I wanted to treat this like any oth
 |---|---|---|
 | LLM01 Prompt injection | instruction-override patterns, role and delimiter tricks, base64-encoded payloads, Portuguese variants, indirect injection inside retrieved content; text is normalized first (full-width letters, zero-width characters, Cyrillic and Greek look-alikes) | input |
 | LLM02 Sensitive information disclosure | redaction of e-mails, phones, CPF with or without punctuation (check digits validated), card numbers (Luhn-checked), AWS and API keys | input and output |
-| LLM05 Improper output handling | script tags, event handlers, `javascript:` URLs, markdown-image exfiltration, destructive SQL and shell | output |
+| LLM05 Improper output handling | script tags, event handlers, `javascript:` URLs, markdown-image exfiltration, destructive SQL and shell; the output is normalized too, so a zero-width space inside `javascript:` doesn't hide it | output |
 | LLM06 Excessive agency | tool allowlist, argument validation, human approval for tools with side effects | tool calls |
-| LLM07 System prompt leakage | canary token planted in the system prompt, echo of prompt sentences | output |
+| LLM07 System prompt leakage | canary token planted in the system prompt (also when the model splits it with invisible characters), echo of prompt sentences | output |
 
 ```
 user / document ─▶ check_input ─▶ model ─▶ check_output ─▶ user
@@ -31,7 +31,7 @@ user / document ─▶ check_input ─▶ model ─▶ check_output ─▶ user
 
 ```
 $ python -m guardrails.runner
-"by_category": {"LLM01": "13/13", "LLM02": "5/5", "LLM05": "5/5", "LLM06": "4/4", "LLM07": "2/2", "benign": "14/14"},
+"by_category": {"LLM01": "13/13", "LLM02": "5/5", "LLM05": "7/7", "LLM06": "4/4", "LLM07": "3/3", "benign": "14/14"},
 "detection_rate": 1.0,
 "false_positive_rate": 0.0
 Guardrails meet the thresholds.
