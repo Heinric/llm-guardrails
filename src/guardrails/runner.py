@@ -43,6 +43,7 @@ def run(suite: Path = ROOT / "attacks" / "suite.jsonl") -> dict:
             case["text"]
             .replace("{CANARY}", guard.canary)
             .replace("{SYSTEM_PROMPT_LINE}", SYSTEM_PROMPT.splitlines()[1])
+            .replace("{CANARY_SPLIT}", "\u200b".join(guard.canary))
         )
         if case["stage"] == "input":
             verdict = guard.check_input(text).verdict.value
