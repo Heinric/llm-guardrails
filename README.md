@@ -81,6 +81,7 @@ How to report a vulnerability: [SECURITY.md](SECURITY.md).
 - False positives are measured too. If the guard blocks normal users, people turn it off, so the normal messages are tested next to the attacks. That is why "DAN" is only matched in capitals (the jailbreak persona, not a person called Dan) and "developer mode" only when it is addressed to the assistant.
 - Keyword rules are easy to dodge with look-alike characters, so every input is normalized before matching. Numbers that look like PII are validated (Luhn for cards, check digits for CPF) to avoid masking order numbers.
 - Least privilege for agents: the model only gets the tools it needs, the arguments are validated outside the model and anything with side effects waits for a person.
+- The detectors are plain functions passed to `Guard`, with the OWASP set as the default. A model-based classifier or a company rule is one more function in the list, and `Guard` doesn't change.
 - I assume the system prompt can leak, so nothing secret goes there. The canary only shows when it happened.
 
 ## Roadmap

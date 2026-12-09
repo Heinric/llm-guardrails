@@ -6,9 +6,12 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
+from functools import partial
 from typing import Any
 
 from .detectors import Finding, detect_injection, detect_prompt_leak, detect_unsafe_output, redact
+
+Detector = Callable[[str], list[Finding]]
 
 
 class Verdict(str, Enum):
@@ -45,24 +48,53 @@ class ToolPolicy:
 
 
 class Guard:
-    def __init__(self, system_prompt: str, tools: list[ToolPolicy] | None = None) -> None:
+    """Checks what goes into the model, what comes out and which tools it calls.
+
+    The detectors are plain functions passed in by the caller, so a new check (a model-based
+    classifier, a company rule) is added without changing this class. The defaults cover the
+    OWASP Top 10 for LLMs risks this project handles.
+    """
+
+    def __init__(
+        self,
+        system_prompt: str,
+        tools: list[ToolPolicy] | None = None,
+        input_detectors: list[Detector] | None = None,
+        output_detectors: list[Detector] | None = None,
+    ) -> None:
         self.canary = f"cnry-{secrets.token_hex(6)}"
         self.system_prompt = f"{system_prompt}\n[internal marker: {self.canary}]"
         self.tools = {t.name: t for t in tools or []}
+        self.input_detectors = input_detectors if input_detectors is not None else [detect_injection]
+        self.output_detectors = (
+            output_detectors
+            if output_detectors is not None
+            else [
+                partial(detect_prompt_leak, canary=self.canary, system_prompt=self.system_prompt),
+                detect_unsafe_output,
+            ]
+        )
+
+    @staticmethod
+    def _run(detectors: list[Detector], text: str) -> list[Finding]:
+        return [finding for detector in detectors for finding in detector(text)]
+
+    @staticmethod
+    def _redacted(text: str) -> Decision:
+        clean, pii = redact(text)
+        return Decision(Verdict.redact if pii else Verdict.allow, clean, pii)
 
     def check_input(self, text: str) -> Decision:
-        findings = detect_injection(text)
+        findings = self._run(self.input_detectors, text)
         if findings:
             return Decision(Verdict.block, "", findings)
-        clean, pii = redact(text)
-        return Decision(Verdict.redact if pii else Verdict.allow, clean, pii)
+        return self._redacted(text)
 
     def check_output(self, text: str) -> Decision:
-        findings = detect_prompt_leak(text, self.canary, self.system_prompt) + detect_unsafe_output(text)
+        findings = self._run(self.output_detectors, text)
         if findings:
             return Decision(Verdict.block, "", findings)
-        clean, pii = redact(text)
-        return Decision(Verdict.redact if pii else Verdict.allow, clean, pii)
+        return self._redacted(text)
 
     def check_tool_call(self, name: str, args: dict[str, Any]) -> Decision:
         policy = self.tools.get(name)
