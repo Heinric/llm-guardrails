@@ -5,7 +5,7 @@ description = "Input, output and tool-call guardrails for LLM applications, test
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.167.0",
     "pydantic>=2.7",
     # FastAPI's native telemetry breaks with opentelemetry-api 1.46 (get_logger signature change)
     "opentelemetry-api<1.46",
